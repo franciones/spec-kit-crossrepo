@@ -1,0 +1,60 @@
+schema_version: "1.0"
+
+extension:
+  id: crossrepo
+  name: "Cross-Repo Changes"
+  version: "0.2.0.dev0"
+  description: "Changes that span repositories, coordinated from a meta-repository and its workspace of clones; state computed from Git"
+  author: "spec-kit-crossrepo contributors"
+
+requires:
+  speckit_version: ">=1.0.0"
+  tools:
+    - name: git
+      version: ">=2.34"
+      required: true
+    - name: python
+      version: ">=3.11"
+      required: true
+
+provides:
+  commands:
+    - name: speckit.crossrepo.request
+      file: commands/request.md
+      description: "In a child repository: check whether the current feature needs another repository and record the request"
+    - name: speckit.crossrepo.status
+      file: commands/status.md
+      description: "Show the open cross-repo changes, what each one waits for and the next step"
+    - name: speckit.crossrepo.sync
+      file: commands/sync.md
+      description: "In the meta-repository: bring the contract from the provider and hand it to the other repositories"
+    - name: speckit.crossrepo.ship
+      file: commands/ship.md
+      description: "In the meta-repository: check and push the branches; after the merge, tag the release and pin it"
+    - name: speckit.crossrepo.open
+      file: commands/open.md
+      description: "In the meta-repository: clone child repositories into the workspace"
+
+# Every hook is optional and asks first. The request command only records after the person approves its preview.
+hooks:
+  after_specify:
+    command: speckit.crossrepo.request
+    optional: true
+    prompt: "Check whether this spec depends on another repository?"
+    description: "After the spec: other services it mentions and contracts not published yet"
+  after_plan:
+    command: speckit.crossrepo.request
+    optional: true
+    prompt: "Check whether this plan needs a change in another repository?"
+    description: "After the plan: what is missing from the published contracts"
+  before_implement:
+    command: speckit.crossrepo.status
+    optional: true
+    prompt: "Check the cross-repo changes this repository takes part in?"
+    description: "Before implementing: what is pending and whether the contract is in place"
+
+tags:
+  - cross-repo
+  - multi-repo
+  - contracts
+  - coordination

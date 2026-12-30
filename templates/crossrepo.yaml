@@ -1,0 +1,17 @@
+# Marks the root of the meta-repository and configures crossrepo. Every key is optional; these are the defaults.
+registry: registry/services.yaml     # services.<key>.{repo, provides, consumes}
+version_file: platform.yaml          # top-level "version:" of the meta-repository
+manifest: platform.yaml              # of each child: service, platform.version, platform.files, provides
+workspace: workspace                 # one clone per child: workspace/<key of the registry>
+changes: changes                     # one directory per change: request.md and repos.yaml
+main: main
+remote: "{base}/{repo}.git"          # {repo} of the service; other names are top-level text keys of the registry
+push_options: []                     # e.g. [merge_request.create] on GitLab; GitHub has no equivalent
+checks:                              # shell commands, run from this directory; a non-zero exit blocks ship
+  platform: []                       # e.g. ["make check"]
+  child: []                          # {child} {service} {branch}
+tests: {}                            # <service>: command run inside its clone
+candidate: null                      # where a child names the ref of this repository it is tested against:
+#  file: .gitlab-ci.yml
+#  marker: "project: group/meta"     # the first "ref:" after the line with this text is rewritten
+#  variable: META_REF                # set while on a candidate, removed when the release is pinned

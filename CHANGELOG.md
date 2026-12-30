@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.2.0.dev0 (unreleased)
+
+Redesign. The protocol of 0.1 (request, response and closure files, one branch and one merge per record, evidence per
+acceptance criterion, signing policies, adapters) was removed: it cost more steps than the problem deserved.
+
+- A change is `changes/<id>/request.md` and `repos.yaml` in the meta-repository; every state is computed from Git.
+- Child repositories live at `workspace/<service>` of the meta-repository, one clone each.
+- Commands: `request` (in a child), `status`, `sync`, `ship`, `open` (in the meta-repository).
+- `ship` pushes the work branches after showing the destinations and receiving `--yes`; it never pushes to main.
+- Configuration in one file, `crossrepo.yaml`, at the root of the meta-repository.

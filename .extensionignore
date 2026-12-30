@@ -1,0 +1,11 @@
+# What an installed copy of the extension does not need (patterns as in .gitignore).
+.git/
+.gitignore
+__pycache__/
+*.pyc
+*.egg-info/
+tests/
+pyproject.toml
+CHANGELOG.md
+build/
+dist/
