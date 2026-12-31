@@ -14,3 +14,4 @@ acceptance criterion, signing policies, adapters) was removed: it cost more step
   and a child on that version or a later one has adopted it.
 - `ship` leaves alone, with a warning, a child whose branch declares a version later than the one it would pin.
 - `sync` refuses a version that is not numeric.
+- The test suite runs on Windows, Linux and macOS, with Python 3.11 and 3.15, for every pull request and commit on main.

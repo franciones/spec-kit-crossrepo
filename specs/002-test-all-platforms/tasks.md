@@ -49,7 +49,7 @@ the person before they run.
 - [X] T006 [US1] Create `.github/workflows/tests.yml` for `pull_request` to main, with the permissions, concurrency, matrix, time limit, steps and pinned actions of `plan.md` ("The workflow") and R5 of `research.md`; the job name produces exactly the names of `contracts/checks.md`
 - [X] T007 [US1] In the suite step of `.github/workflows/tests.yml`, using `bash` on the three systems, add the guard of R3 of `research.md`: verbose output, colours off, exit code kept through the pipe, and the messages `no test ran` and `a test was skipped` of `contracts/checks.md`
 - [X] T008 [US1] Take the guard from `.github/workflows/tests.yml` as written and run it locally on Python 3.11 and 3.13 against throwaway suites that pass, fail, skip and are empty; only the first is accepted
-- [ ] T009 [US1] **(push)** Commit, push the branch and open a pull request to main; confirm that the six checks of `specs/002-test-all-platforms/contracts/checks.md` appear, that each one prints the versions, and record the duration of each
+- [X] T009 [US1] **(push)** Commit, push the branch and open a pull request to main; confirm that the six checks of `specs/002-test-all-platforms/contracts/checks.md` appear, that each one prints the versions, and record the duration of each
 
 **Checkpoint**: results of the three platforms are visible, whether they pass or not
 
@@ -61,13 +61,13 @@ the person before they run.
 
 **Independent Test**: the six checks pass with the same number of tests, equal to the number in the suite
 
-- [ ] T010 [US2] Read the output of each failed check and separate defects of the tool (`src/crossrepo/cli.py`), of the tests (`tests/test_flow.py`) and of the workflow (`.github/workflows/tests.yml`); if none failed, note it and skip T011
-- [ ] T011 [US2] Correct each defect at its cause, without removing, skipping or weakening a check; a defect of `src/crossrepo/cli.py` first gets a test in `tests/test_flow.py` that fails on the affected platform. One that cannot be corrected here goes into `docs/constitution-input.md` and into the limits of `README.md`
-- [ ] T012 [US2] If a check took more than 8 minutes, run `FlowTest` and `ReleaseTest` at the same time inside the job in `.github/workflows/tests.yml`, with the guard applied to each, as in R7 of `research.md`
-- [ ] T013 [US2] **(push)** Push the corrections and repeat T010 to T012 until the six checks of `.github/workflows/tests.yml` pass with the same number of tests
-- [ ] T014 [US2] **(push)** Add to `tests/test_flow.py` a temporary test that fails only on macOS, push it, confirm that only the two macOS checks fail and name it, then undo it with a new commit
-- [ ] T015 [US2] Repeat the run of `.github/workflows/tests.yml` on the resulting commit until there are five passing in a row; a failure that comes and goes is a defect and returns to T010
-- [ ] T016 [US2] In `README.md`, update the status, the limits and the development section with what was proven: systems, Python versions, and what is still not (real hosting, the minimum Git version); recommend the required checks of `contracts/checks.md`
+- [X] T010 [US2] Read the output of each failed check and separate defects of the tool (`src/crossrepo/cli.py`), of the tests (`tests/test_flow.py`) and of the workflow (`.github/workflows/tests.yml`); if none failed, note it and skip T011
+- [X] T011 [US2] Correct each defect at its cause, without removing, skipping or weakening a check; a defect of `src/crossrepo/cli.py` first gets a test in `tests/test_flow.py` that fails on the affected platform. One that cannot be corrected here goes into `docs/constitution-input.md` and into the limits of `README.md`
+- [X] T012 [US2] If a check took more than 8 minutes, run `FlowTest` and `ReleaseTest` at the same time inside the job in `.github/workflows/tests.yml`, with the guard applied to each, as in R7 of `research.md`
+- [X] T013 [US2] **(push)** Push the corrections and repeat T010 to T012 until the six checks of `.github/workflows/tests.yml` pass with the same number of tests
+- [X] T014 [US2] **(push)** Add to `tests/test_flow.py` a temporary test that fails only on macOS, push it, confirm that only the two macOS checks fail and name it, then undo it with a new commit
+- [X] T015 [US2] Repeat the run of `.github/workflows/tests.yml` on the resulting commit until there are five passing in a row; a failure that comes and goes is a defect and returns to T010
+- [X] T016 [US2] In `README.md`, update the status, the limits and the development section with what was proven: systems, Python versions, and what is still not (real hosting, the minimum Git version); recommend the required checks of `contracts/checks.md`
 
 **Checkpoint**: the README claims only what five runs in a row have shown
 
@@ -85,10 +85,10 @@ the person before they run.
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T018 [P] In `CHANGELOG.md`, add to 0.2.0.dev0 the tests on the three platforms and any correction of T011
-- [ ] T019 [P] In `docs/constitution-input.md`, mark B06 as done with a reference to `specs/002-test-all-platforms/`, and state what stays open
+- [X] T018 [P] In `CHANGELOG.md`, add to 0.2.0.dev0 the tests on the three platforms and any correction of T011
+- [X] T019 [P] In `docs/constitution-input.md`, mark B06 as done with a reference to `specs/002-test-all-platforms/`, and state what stays open
 - [X] T020 Install the extension in a throwaway repository and confirm that nothing listed in `.extensionignore`, `.github/` included, is copied; if Spec Kit is not available, say that it was not checked
-- [ ] T021 **(push)** Commit and push T016 to T019, confirm that the six checks of `.github/workflows/tests.yml` pass on the last commit, and update the description of the pull request
+- [X] T021 **(push)** Commit and push T016 to T019, confirm that the six checks of `.github/workflows/tests.yml` pass on the last commit, and update the description of the pull request
 - [ ] T022 After the person merges, confirm that `.github/workflows/tests.yml` ran on the merge commit of main and passed, and that it can be repeated
 
 ---

@@ -4,7 +4,7 @@ Changes that span Git repositories, coordinated from a **meta-repository** and i
 command line (`crossrepo`) and an extension for [Spec Kit](https://github.com/github/spec-kit).
 
 > **Status: 0.2.0.dev0.** Early version: tried on one platform of three repositories, against local remotes only.
-> Expect rough edges. MIT licensed.
+> The test suite passes on Windows, Linux and macOS with Python 3.11 and 3.15. Expect rough edges. MIT licensed.
 
 ## The idea
 
@@ -51,6 +51,8 @@ command line (`crossrepo`) and an extension for [Spec Kit](https://github.com/gi
   (`2.0.0-rc1`) counts as released only from the next numeric release.
 - Only contract files are copied by `sync`. An asset declared as a directory (a build output, migrations) is reported
   and left to the repository's own process.
+- Not proven: a real GitLab or GitHub server as the remote (the tests use local repositories), Git older than the one
+  on the test machines (2.56; the declared minimum is 2.34), and the hooks in other versions of Spec Kit.
 - No hosting API is used. A merge request is opened only through `push_options`, where the server supports it.
 
 ## Development
@@ -58,3 +60,11 @@ command line (`crossrepo`) and an extension for [Spec Kit](https://github.com/gi
 ```sh
 python -m unittest discover -s tests
 ```
+
+It needs PyYAML and Git, and works offline. Every pull request to main and every commit on main runs it on GitHub, on
+Windows, Linux and macOS, with the oldest supported Python and the newest stable one
+([tests.yml](.github/workflows/tests.yml)). A run without tests, or with a skipped test, is a failure. When a new Python
+is released, change the version there and in the status above.
+
+The owner of the repository can require the six checks, named `tests (<system>, <python>)`, before a merge: Settings,
+Rules, a rule for main, "Require status checks to pass".
