@@ -104,6 +104,7 @@ repository they are in.
 - **B24. A finished change reopens.** After a later release reaches main, an integrated change goes back to "merged,
   not tagged" and then to "released" with the later version, waiting for its children again. The state of a merged
   change uses the current version of main, not the version the change was released as. Reproduced on 2026-12-31.
+  **Corrected** in `specs/001-keep-changes-integrated/`.
 
 ### Assumptions that are not configurable
 

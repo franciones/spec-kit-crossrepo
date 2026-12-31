@@ -10,3 +10,7 @@ acceptance criterion, signing policies, adapters) was removed: it cost more step
 - Commands: `request` (in a child), `status`, `sync`, `ship`, `open` (in the meta-repository).
 - `ship` pushes the work branches after showing the destinations and receiving `--yes`; it never pushes to main.
 - Configuration in one file, `crossrepo.yaml`, at the root of the meta-repository.
+- Fixed: a finished change was reopened by the next release. A change now belongs to the first release that contains it,
+  and a child on that version or a later one has adopted it.
+- `ship` leaves alone, with a warning, a child whose branch declares a version later than the one it would pin.
+- `sync` refuses a version that is not numeric.

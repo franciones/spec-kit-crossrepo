@@ -47,6 +47,8 @@ command line (`crossrepo`) and an extension for [Spec Kit](https://github.com/gi
 ## Limits
 
 - One clone per repository: a repository takes part in one change at a time, unless you switch its branch.
+- Versions are numbers separated by dots (`1.2.0`); `sync` refuses any other. A change released earlier with a suffix
+  (`2.0.0-rc1`) counts as released only from the next numeric release.
 - Only contract files are copied by `sync`. An asset declared as a directory (a build output, migrations) is reported
   and left to the repository's own process.
 - No hosting API is used. A merge request is opened only through `push_options`, where the server supports it.
