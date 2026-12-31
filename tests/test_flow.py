@@ -2,12 +2,14 @@
 
 import contextlib
 import io
+import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from crossrepo.cli import main  # noqa: E402
@@ -33,15 +35,20 @@ class PlatformTest(unittest.TestCase):
     """A meta-repository and two children, with their remotes. Has no tests of its own."""
 
     def setUp(self):
+        personal = mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": os.devnull})  # the settings of the person do not matter
+        personal.start()
+        self.addCleanup(personal.stop)
         self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.addCleanup(os.chdir, os.getcwd())
         base = Path(self.tmp.name)
         remotes = base / "remotes"
+        check = json.dumps(f'"{Path(sys.executable).as_posix()}" check.py')  # not every system has a command named python
         seeds = {
             "meta": {
+                "check.py": "import os\nimport sys\n\nsys.exit(os.path.exists('BROKEN'))\n",
                 "crossrepo.yaml": f"remote: \"{remotes.as_posix()}/{{repo}}.git\"\n"
-                "checks:\n  platform:\n    - python -c \"import os,sys; sys.exit(os.path.exists('BROKEN'))\"\n"
+                f"checks:\n  platform:\n    - {check}\n"
                 "candidate: {file: ci.yml, marker: 'project: acme/meta', variable: META_REF}\n",
                 "registry/services.yaml": "services:\n  billing: {repo: billing, consumes: [contracts/ledger]}\n"
                 "  ledger: {repo: ledger, provides: [contracts/ledger]}\n",

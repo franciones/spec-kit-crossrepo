@@ -1,0 +1,55 @@
+# Runs the whole suite on every supported system. The names of the checks are in
+# specs/002-test-all-platforms/contracts/checks.md: the owner may require them before a merge.
+name: tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# This repository is public: a pull request runs code sent by anyone. Read only, no secrets.
+permissions:
+  contents: read
+
+# A new commit on a pull request replaces the run of the previous one. Other runs have a group of their own.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: tests (${{ matrix.os }}, ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        python: ["3.11", "3.15"] # the oldest supported and the newest stable; the README names them too
+    defaults:
+      run:
+        shell: bash # with -e and pipefail, on the three systems
+    env:
+      NO_COLOR: "1"
+      PYTHON_COLORS: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install PyYAML
+        run: python -m pip install "pyyaml>=6"
+      - name: Versions
+        run: |
+          python -c "import platform, sys, yaml; print(platform.platform()); print('Python', sys.version); print('PyYAML', yaml.__version__)"
+          git --version
+      # unittest accepts a run with skipped tests and, on Python 3.11, a run without any test.
+      - name: Suite
+        run: |
+          python -m unittest discover -s tests -v 2>&1 | tr -d '\r' | tee "$RUNNER_TEMP/suite.txt"
+          grep -Eq '^Ran [1-9][0-9]* tests? in ' "$RUNNER_TEMP/suite.txt" || { echo "no test ran"; exit 1; }
+          grep -qx 'OK' "$RUNNER_TEMP/suite.txt" || { echo "a test was skipped"; exit 1; }
