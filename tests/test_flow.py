@@ -379,10 +379,5 @@ class ReleaseTest(PlatformTest):
                 self.assertEqual(self.remote_refs(), before)
 
 
-class TemporaryTest(unittest.TestCase):
-    def test_fails_on_macos_on_purpose(self):
-        self.assertNotEqual(sys.platform, "darwin", "temporary: proves that a failure of one system is seen")
-
-
 if __name__ == "__main__":
     unittest.main()
