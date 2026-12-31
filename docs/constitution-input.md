@@ -78,6 +78,8 @@ repository they are in.
 - **B05. Hooks across Spec Kit versions.** The optional hooks were seen working in one Spec Kit version. The
   minimum version that honours them is not established.
 - **B06. Platforms.** The test suite ran on Windows only. No CI workflow exists in this repository.
+  **Done** in `specs/002-test-all-platforms/`: Windows, Linux and macOS, with Python 3.11 and 3.15. Still open: the
+  declared minimum Git version (2.34) was not tested.
 
 ### Gaps in behaviour
 
