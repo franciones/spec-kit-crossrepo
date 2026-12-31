@@ -105,6 +105,9 @@ repository they are in.
   not tagged" and then to "released" with the later version, waiting for its children again. The state of a merged
   change uses the current version of main, not the version the change was released as. Reproduced on 2026-12-31.
   **Corrected** in `specs/001-keep-changes-integrated/`.
+- **B25. `open` acts without a preview.** `crossrepo open` clones at once: it prints no preview, does not exit with
+  code 3 and has no `--yes`. This breaks Principle IV of the constitution. Either `open` follows the principle, or the
+  constitution is amended to exempt it.
 
 ### Assumptions that are not configurable
 
