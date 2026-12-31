@@ -139,6 +139,19 @@ class Meta:
     def show(self, ref, path):
         return git_try(self.root, "show", f"{ref}:{path}")
 
+    def release_of(self, change):
+        """The lowest released version that contains the change, from the tags. None when no release does."""
+        names = git(self.root, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/tags/v*").splitlines()
+        versions = sorted((name[1:] for name in names if version_key(name[1:]) is not None), key=version_key)
+        if not versions:
+            return None
+        wanted = "".join(f"refs/tags/v{version}:{self.changes_dir}/{change}/repos.yaml\n" for version in versions)
+        result = subprocess.run(["git", "cat-file", "--batch-check"], cwd=self.root, input=wanted.encode("utf-8"), capture_output=True)
+        found = result.stdout.decode("utf-8", "replace").splitlines()  # one line per version, in the same order
+        if result.returncode or len(found) != len(versions):
+            raise Failure(f"could not read the tags of the meta-repository: {result.stderr.decode('utf-8', 'replace').strip()}")
+        return next((version for version, line in zip(versions, found) if not line.endswith(" missing")), None)
+
     def switch(self, change):
         """Puts the working tree of the meta-repository on the branch of the change."""
         if git_try(self.root, "branch", "--show-current") == change:
@@ -162,6 +175,16 @@ def version_of(text):
     return match.group(1) if match else None
 
 
+def version_key(text):
+    """The numeric parts of a version, to compare it with others. None when it is not numeric: it compares with nothing."""
+    if not re.fullmatch(r"[0-9]+(\.[0-9]+)+", text or ""):
+        return None
+    parts = [int(part) for part in text.split(".")]
+    while parts and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
+
+
 def load_state(meta, change, ref):
     base = f"{meta.changes_dir}/{change}"
     data = yaml.safe_load(meta.show(ref, f"{base}/repos.yaml") or "") or {}
@@ -176,10 +199,10 @@ def load_state(meta, change, ref):
     }
     state["merged"] = meta.show(meta.main_ref, f"{base}/repos.yaml") is not None
     source = meta.main_ref if state["merged"] else ref
-    state["version"] = version_of(meta.show(source, meta.cfg["version_file"]))
+    release = meta.release_of(change) if state["merged"] else None
+    state["released"] = release is not None
+    state["version"] = release or version_of(meta.show(source, meta.cfg["version_file"]))
     state["bumped"] = state["version"] != version_of(meta.show(meta.main_ref, meta.cfg["version_file"])) or state["merged"]
-    tag = f"refs/tags/v{state['version']}"
-    state["released"] = state["merged"] and meta.show(tag, f"{base}/repos.yaml") is not None
     state["pending"] = [name for name in state["needs"] if name not in state["repos"]]
     assets = [asset for wanted in state["needs"].values() for asset in wanted]
     state["missing"] = [
@@ -196,8 +219,8 @@ def load_state(meta, change, ref):
             info["declared"] = str((meta.manifest(name).get("platform") or {}).get("version"))
             main = meta.cfg["main"]
             child_main = f"origin/{main}" if git_try(clone, "rev-parse", "--verify", "--quiet", f"origin/{main}") else main
-            on_main = str((meta.manifest(name, child_main).get("platform") or {}).get("version"))
-            info["adopted"] = state["released"] and on_main == state["version"]
+            on_main = version_key(str((meta.manifest(name, child_main).get("platform") or {}).get("version")))
+            info["adopted"] = state["released"] and on_main is not None and on_main >= version_key(state["version"])
         state["children"][name] = info
     state["integrated"] = state["released"] and not state["pending"] and all(c["adopted"] for c in state["children"].values())
     return state
@@ -531,6 +554,8 @@ def cmd_sync(meta, args):
             copies += [(service, source, target) for source, target in pairs]
     main_version = version_of(meta.show(meta.main_ref, meta.cfg["version_file"]))
     version = args.version or (state["version"] if state["version"] != main_version else bump_minor(main_version))
+    if version_key(version) is None:
+        raise Failure(f"version '{version}' is not numeric (expected e.g. 1.2.0)")
     edits = {service: aligned(meta, service, version, change, candidate=True) for service in repos if meta.branch(service)}
 
     print(f"Change {change}: candidate version {version} ({meta.cfg['main']} is at {main_version})")
@@ -684,6 +709,10 @@ def ship_release(meta, args, state, remote):
         clone = meta.clone(service)
         if child["current"] != child["branch"]:
             notes.append(f"{service}: the clone is on '{child['current']}', not on '{child['branch']}'; left untouched")
+            continue
+        declared, pinned = version_key(child["declared"]), version_key(version)
+        if declared is not None and pinned is not None and declared > pinned:
+            notes.append(f"{service}: its branch declares {child['declared']}, later than {version}; left untouched")
             continue
         loose = [path for path in dirty(clone) if path not in align_files(meta)]
         if loose:

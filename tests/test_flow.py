@@ -29,7 +29,9 @@ def put(path, text):
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-class FlowTest(unittest.TestCase):
+class PlatformTest(unittest.TestCase):
+    """A meta-repository and two children, with their remotes. Has no tests of its own."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
@@ -96,6 +98,58 @@ class FlowTest(unittest.TestCase):
         git(self.billing, "commit", "--quiet", "-m", "spec")
         return ("request", "--to", "ledger", "--title", "Entries by month", "--draft", "specs/004-monthly-report/crossrepo-request.md")
 
+    def release_first(self):
+        """Takes a change from the request to released as 1.1.0. The merge of each child is still missing."""
+        self.done(self.billing, *self.start_billing(), "--yes")
+        git(self.ledger, "switch", "--quiet", "-c", "007-entries-endpoint")
+        put(self.ledger / "api/ledger.yaml", OPENAPI)
+        git(self.ledger, "add", ".")
+        git(self.ledger, "commit", "--quiet", "-m", "endpoint")
+        self.done(self.meta, "sync", "001", "--yes")
+        self.done(self.meta, "ship", "001", "--yes")
+        self.merge_in_remote(self.meta, "001-entries-by-month")
+        self.done(self.meta, "ship", "001", "--yes")
+
+    def done(self, cwd, *argv):
+        code, out = self.run_in(cwd, *argv)
+        self.assertEqual(code, 0, out)
+        return out
+
+    def commit_on_main(self, repo, files):
+        """Commits the files on main and pushes it, leaving the clone on the branch it was on."""
+        branch = git(repo, "branch", "--show-current")
+        git(repo, "switch", "--quiet", "main")
+        for path, text in files.items():
+            put(repo / path, text)
+        git(repo, "add", *files)
+        git(repo, "commit", "--quiet", "-m", "on main")
+        git(repo, "push", "--quiet", "origin", "main")
+        git(repo, "switch", "--quiet", branch)
+
+    def set_child_main(self, child, version):
+        """The version the main of a child declares. None removes it."""
+        platform = "platform: {files: []}" if version is None else f"platform:\n  version: {version}"
+        self.commit_on_main(child, {"platform.yaml": f"{platform}\nservice: {child.name}\n"})
+
+    def release(self, version):
+        """What another change does to the meta-repository: a new version on main, tagged."""
+        self.commit_on_main(self.meta, {"platform.yaml": f"version: {version}\n"})
+        self.tag(f"v{version}")
+
+    def tag(self, name):
+        git(self.meta, "tag", name, "main")
+        git(self.meta, "push", "--quiet", "origin", name)
+
+    def merged_change(self, change):
+        """A change of both children that is on main of the meta-repository already."""
+        repos = "request: {from: billing, needs: {ledger: [contracts/ledger]}}\nrepos: {billing: {branch: main}, ledger: {branch: main}}\n"
+        self.commit_on_main(self.meta, {f"changes/{change}/request.md": f"# {change}\n", f"changes/{change}/repos.yaml": repos})
+
+    def remote_refs(self):
+        return {path.name: git(path, "for-each-ref") for path in self.remotes.iterdir()}
+
+
+class FlowTest(PlatformTest):
     def test_whole_flow(self):
         request = self.start_billing()
         code, out = self.run_in(self.billing, "detect")
@@ -202,6 +256,120 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("uncommitted", out)
         self.assertEqual(git(self.meta, "branch", "--show-current"), "main")
+
+
+class ReleaseTest(PlatformTest):
+    """A merged change belongs to the first release that contains it, whatever is released later."""
+
+    def test_sync_refuses_a_version_that_is_not_numeric(self):
+        self.done(self.billing, *self.start_billing(), "--yes")
+        before = git(self.meta, "rev-parse", "HEAD")
+        for extra in ([], ["--yes"]):
+            code, out = self.run_in(self.meta, "sync", "001", "--version", "2.0.0-rc1", *extra)
+            self.assertEqual(code, 1, out)
+            self.assertIn("version '2.0.0-rc1' is not numeric (expected e.g. 1.2.0)", out)
+            self.assertNotIn("candidate", out)
+        self.assertEqual(git(self.meta, "rev-parse", "HEAD"), before)
+        for repo in (self.meta, self.billing, self.ledger):
+            self.assertEqual(git(repo, "status", "--porcelain"), "")
+
+    def test_finished_change_stays_finished(self):
+        self.release_first()
+        self.merge_in_remote(self.billing, "004-monthly-report")
+        self.merge_in_remote(self.ledger, "007-entries-endpoint")
+        self.commit_on_main(self.meta, {"platform.yaml": "version: 1.2.0\n"})
+        for tagged in (False, True):
+            if tagged:
+                self.tag("v1.2.0")
+            self.assertIn("No open cross-repo change", self.done(self.meta, "status"))
+            self.assertIn("[integrated]", self.done(self.meta, "status", "001"))
+            before = self.remote_refs()
+            self.assertIn("is integrated already", self.done(self.meta, "ship", "001", "--yes"))
+            self.assertEqual(self.remote_refs(), before)
+
+    def test_release_is_the_first_that_contains_the_change(self):
+        self.merged_change("001-one")
+        self.merged_change("002-two")
+        for name in ("vendor-x", "v2-old", "v1.0.0-rc1"):  # contain the changes, but are not releases
+            self.tag(name)
+        self.release("1.9.0")
+        self.release("1.10.0")
+        out = self.done(self.meta, "status")
+        self.assertIn("001-one  [released v1.9.0]", out)
+        self.assertIn("002-two  [released v1.9.0]", out)
+
+    def test_merged_change_in_no_release(self):
+        self.release("1.1.0")
+        self.merged_change("001-one")
+        self.commit_on_main(self.meta, {"platform.yaml": "version: 1.2.0\n"})
+        self.set_child_main(self.ledger, "1.3.0")
+        self.assertIn("[merged, not tagged]", self.done(self.meta, "status"))
+        code, out = self.run_in(self.meta, "ship", "001")
+        self.assertEqual(code, 3, out)
+        self.assertIn("tag v1.2.0", out)
+        self.assertIn("billing: pins version 1.2.0", out)
+        self.assertIn("ledger: its branch declares 1.3.0, later than 1.2.0; left untouched", out)
+        self.assertNotIn("ledger: pins", out)
+
+    def test_later_version_counts_as_adopted(self):
+        self.merged_change("001-one")
+        self.release("1.9.0")
+        self.set_child_main(self.billing, "1.9.0")
+        out = self.done(self.meta, "status")
+        self.assertIn("[released v1.9.0]", out)
+        self.assertIn("waiting for ledger:", out)
+        self.release("1.10.0")
+        self.set_child_main(self.ledger, "1.10.0")  # straight from 1.0.0
+        self.assertIn("[integrated]", self.done(self.meta, "status", "001"))
+        self.set_child_main(self.billing, "1.10.0")
+        self.assertIn("[integrated]", self.done(self.meta, "status", "001"))
+
+    def test_child_without_the_release_reopens_the_change(self):
+        self.merged_change("001-one")
+        self.release("1.1.0")
+        self.set_child_main(self.billing, "1.1.0")
+        self.set_child_main(self.ledger, "1.1.0")
+        self.assertIn("[integrated]", self.done(self.meta, "status", "001"))
+        for version in ("1.0.0", None, "next"):
+            with self.subTest(version=version):
+                self.set_child_main(self.ledger, version)
+                out = self.done(self.meta, "status")
+                self.assertIn("[released v1.1.0]", out)
+                self.assertIn("waiting for ledger:", out)
+
+    def test_unfinished_change_keeps_its_version(self):
+        self.release_first()
+        self.merge_in_remote(self.billing, "004-monthly-report")
+        manifest = self.ledger / "platform.yaml"
+        put(manifest, manifest.read_text(encoding="utf-8").replace("version: 1.1.0", "version: 1.0.0"))
+        git(self.ledger, "commit", "--quiet", "-am", "not pinned")
+        self.release("1.2.0")
+        out = self.done(self.meta, "status")
+        self.assertIn("[released v1.1.0]", out)
+        self.assertIn("waiting for ledger:", out)
+        code, out = self.run_in(self.meta, "ship", "001")
+        self.assertEqual(code, 3, out)
+        self.assertIn("ledger: pins version 1.1.0", out)
+        self.assertNotIn("billing", out)
+        self.assertNotIn("tag v", out)
+
+    def test_ship_does_not_lower_the_version_of_a_child(self):
+        self.release_first()
+        self.release("1.2.0")
+        manifest = self.ledger / "platform.yaml"
+        later = manifest.read_text(encoding="utf-8").replace("version: 1.1.0", "version: 1.2.0")
+        put(manifest, later)
+        before = self.remote_refs()
+        for committed in (False, True):
+            with self.subTest(committed=committed):
+                if committed:
+                    git(self.ledger, "commit", "--quiet", "-am", "newer")
+                head = git(self.ledger, "rev-parse", "HEAD")
+                out = self.done(self.meta, "ship", "001", "--yes")
+                self.assertIn("warning: ledger: its branch declares 1.2.0, later than 1.1.0; left untouched", out)
+                self.assertEqual(manifest.read_text(encoding="utf-8"), later)
+                self.assertEqual(git(self.ledger, "rev-parse", "HEAD"), head)
+                self.assertEqual(self.remote_refs(), before)
 
 
 if __name__ == "__main__":

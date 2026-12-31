@@ -9,3 +9,10 @@ pyproject.toml
 CHANGELOG.md
 build/
 dist/
+docs/
+.claude/
+.specify/
+.specify-dev/
+CLAUDE.md
+AGENTS.md
+specs/
